@@ -87,8 +87,8 @@ loop above:
      `.venv/bin/python tools/audit_object_admission.py --report build/2342/report.json --semantic-report build/2342/semantic_report.json --symbols config/2342/symbols.json --output scratch/admission.json`
      then `grep -c '<unit>' scratch/admission.json` must print 0.
 
-Touch only the unit's source file and its line in `config/config.json`, so the
-change can be cherry-picked onto a branch cut from upstream `main`.
+Touch only the unit's source file and its line in `config/config.json`; see
+"Branches and pushing" below.
 
 ## Parallel agents
 
@@ -108,6 +108,24 @@ python3 configure.py && ninja
 ```
 
 Never let two agents edit the same source or header file.
+
+## Branches and pushing
+
+- `main` mirrors upstream (punpckhdq/halo). Never commit to it.
+- `linux-setup` holds the Linux tool fixes and this file. Work from it, or from a
+  branch or worktree cut from it.
+- A branch pushed to the fork carries only function work on top of `main`, never
+  the `linux-setup` commits (tooling, this file). Upstream takes function work
+  only. Commit just the unit's source file and its `config/config.json` line,
+  then, as the very last step:
+  ```bash
+  git rebase --onto main linux-setup <branch>
+  git diff --stat main <branch>   # must list only the unit's files
+  ```
+  After the rebase the branch has no CLAUDE.md and no Linux tool fixes, so do any
+  further work back on `linux-setup`.
+- Commit or push only when the user asks. Re-pushing a rebased branch needs
+  `git push --force-with-lease origin <branch>`.
 
 ## Rules
 
