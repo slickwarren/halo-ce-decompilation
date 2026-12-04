@@ -9,6 +9,7 @@ import subprocess
 
 import pytest
 
+from tools import build_env
 from tools import coff_compare as cc
 
 
@@ -28,8 +29,8 @@ SOURCE_INCLUDE_DIRECTORIES = (
 	"source/game", "source/effects", "source/editor", "source/dialogs", "source/devices", "source/cutscene",
 	"source/camera", "source/bungie_net", "source/bitmaps", "source/ai",
 )
-BASE_ROOT = ROOT / "build/base"
-TARGET_ROOT = ROOT / "build/split"
+BASE_ROOT = build_env.object_path("base", "source/linker_common", ROOT).parents[1]
+TARGET_ROOT = build_env.object_path("split", "source/linker_common", ROOT).parents[1]
 SYMBOL = "_rasterizer_frame_statistics"
 
 # These offsets are fixed from the pre-migration writers and January's 0x170-byte
@@ -147,9 +148,10 @@ def compile_fixture(output, override_root=None, check=True):
 		include_roots.append(Path(override_root))
 	include_roots.extend(ROOT / directory for directory in SOURCE_INCLUDE_DIRECTORIES)
 	include_roots.append(ROOT / "xbox/include")
-	command = [str(COMPILER), "/nologo", "/c", "/Dxbox", "/W1", "/WX"]
-	command.extend("/I" + str(path) for path in include_roots)
-	command.extend(("/Fo" + str(output), str(FIXTURE)))
+	arg = build_env.path_arg
+	command = [*build_env.compiler_command(ROOT, COMPILER), "/nologo", "/c", "/Dxbox", "/W1", "/WX"]
+	command.extend("/I" + arg(path) for path in include_roots)
+	command.extend(("/Fo" + arg(output), arg(FIXTURE)))
 	result = subprocess.run(command, cwd=ROOT, capture_output=True, text=True)
 	if check:
 		assert result.returncode == 0, result.stdout + result.stderr

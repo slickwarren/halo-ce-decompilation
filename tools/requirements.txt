@@ -1,0 +1,6 @@
+# Python packages used by the repository tools and their tests.
+#   uv venv .venv && uv pip install --python .venv/bin/python -r tools/requirements.txt
+# configure.py and the ninja build need only the standard library.
+capstone>=5
+unicorn>=2
+pytest>=7

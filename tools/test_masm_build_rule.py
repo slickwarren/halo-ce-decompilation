@@ -51,5 +51,7 @@ def test_find_masm_from_visual_studio_tools_environment(tmp_path, monkeypatch):
     ml.parent.mkdir(parents=True)
     ml.write_bytes(b"")
     monkeypatch.setattr("tools.project_x86.shutil.which", lambda _: None)
+    # The Visual Studio lookup is Windows-only; exercise it on any host.
+    monkeypatch.setattr("tools.project_x86.is_windows", lambda: True)
     monkeypatch.setenv("VCToolsInstallDir", str(tools))
     assert find_masm() == ml

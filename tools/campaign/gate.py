@@ -5,6 +5,7 @@ Example: python tools/campaign/gate.py source/hs/hs --fn _hs_find_script_by_name
 """
 import sys, json, os, re, subprocess, argparse
 sys.path.insert(0, 'tools')
+import build_env
 import coff_compare as cc
 from campaign.emitted_symbols import forbidden_emitted_symbols
 
@@ -26,18 +27,9 @@ a = ap.parse_args()
 unit = a.unit.replace('\\', '/')
 unit_src = unit + '.c'
 src = a.source or unit_src
-bn = open('build.ninja').read()
-# the "build <obj>: cl <src>" line may be wrapped with a $ continuation, so match
-# on the object path alone rather than requiring the leading "build " on that line
-key = 'build\\base\\' + unit.replace('/', '\\').replace(' ', '$ ') + '.obj:'
-i = bn.index(key)
-j = bn.index('cflags = ', i)
-k = bn.index('\nbuild ', j)
-cf = bn[j + len('cflags = '):k]
-cf = cf.replace('$\n', ' ').replace('$\r\n', ' ')
-cf = re.sub(r'\s+', ' ', cf).strip()
-toks = re.findall(r'/I"[^"]+"|\S+', cf)
-toks = [('/I' + t[3:].rstrip('"')) if t.startswith('/I"') else t for t in toks]
+# build.ninja and objdiff.json give the unit's flags and object paths for the
+# current build layout (build/<version>/...) on any host; see tools/build_env.py.
+toks = build_env.unit_cflags(unit, os.getcwd())
 
 code = open(src, encoding='latin-1').read()
 if a.edits:
@@ -50,16 +42,15 @@ for entry in a.alias:
     pat = re.compile(r'(?<![A-Za-z0-9_])' + re.escape(ours_name) + r'(?![A-Za-z0-9_])')
     assert pat.search(code), 'ALIAS NOT FOUND: %r' % ours_name
     code = pat.sub(target_name, code)
+os.makedirs('scratch', exist_ok=True)
 scratch_src = f'scratch/_gate_{os.getpid()}.c'
 open(scratch_src, 'w', encoding='latin-1', newline='\n').write(code)
 obj = f'scratch/_gate_{os.getpid()}.obj'
 if os.path.exists(obj):
     os.remove(obj)
-cl = os.environ.get('HALO_CL') or os.path.abspath(os.path.join('xbox', 'bin', 'vc7', 'CL.Exe'))
-if not os.path.exists(cl):
-    cl = r'C:\halo-worktrees\claude-finish-hs-20260816\xbox\bin\vc7\CL.Exe'
+cl = build_env.compiler_command(os.getcwd())
 incdir = os.path.dirname(unit_src)
-cmd = [cl, '/nologo', '/c'] + toks + a.cflag + ['/I' + incdir, '/Fo' + obj, scratch_src]
+cmd = cl + ['/nologo', '/c'] + toks + a.cflag + ['/I' + incdir, '/Fo' + obj, scratch_src]
 r = subprocess.run(cmd, capture_output=True, text=True)
 if not os.path.exists(obj) or r.returncode != 0:
     print('COMPILE FAILED')
@@ -70,7 +61,7 @@ if not os.path.exists(obj) or r.returncode != 0:
 if a.out:
     import shutil
     shutil.copyfile(obj, a.out)
-target = cc.load(open('build/split/' + unit + '.obj', 'rb').read())
+target = cc.load(open(build_env.object_path('split', unit, os.getcwd()), 'rb').read())
 ours = cc.load(open(obj, 'rb').read())
 
 if a.forbid_emitted_symbol:

@@ -1,6 +1,7 @@
 """Splice-test unique versions of given functions from EVERY branch's units.c."""
 import subprocess, sys, re, hashlib, os
 sys.path.insert(0, 'tools')
+import build_env
 import coff_compare as cc
 
 names = sys.argv[1:]
@@ -40,15 +41,10 @@ cur = open('source/units/units.c', encoding='latin-1').read()
 cur_lf = cur.replace('\r\n', '\n')
 crlf = '\r\n' in cur
 
-bn = open('build.ninja').read()
-key = 'build build\\base\\source\\units\\units.obj:'
-i = bn.index(key)
-j = bn.index('cflags = ', i)
-k = bn.index('\nbuild ', j)
-cf = re.sub(r'\s+', ' ', bn[j + 9:k].replace('$\n', ' ')).strip()
-toks = [('/I' + t[3:].rstrip('"')) if t.startswith('/I"') else t for t in re.findall(r'/I"[^"]+"|\S+', cf)]
-CL = r'C:\halo-worktrees\claude-untried-objects\xbox\bin\vc7\CL.Exe'
-target = cc.load(open('build/split/source/units/units.obj', 'rb').read())
+toks = build_env.unit_cflags('source/units/units', '.')
+CL = build_env.compiler_command('.')
+target = cc.load(open(build_env.object_path('split', 'source/units/units', '.'), 'rb').read())
+os.makedirs('scratch', exist_ok=True)
 
 texts = {}
 for blob, b in blobs.items():
@@ -61,7 +57,7 @@ def gate(code_lf, fname):
     open('scratch/_hunt.c', 'w', encoding='latin-1', newline='').write(body)
     if os.path.exists('scratch/_hunt.obj'):
         os.remove('scratch/_hunt.obj')
-    r = subprocess.run([CL, '/nologo', '/c'] + toks + ['/Isource/units', '/Foscratch/_hunt.obj', 'scratch/_hunt.c'],
+    r = subprocess.run(CL + ['/nologo', '/c'] + toks + ['/Isource/units', '/Foscratch/_hunt.obj', 'scratch/_hunt.c'],
                        capture_output=True, text=True)
     if not os.path.exists('scratch/_hunt.obj'):
         return 'COMPILE-FAIL'

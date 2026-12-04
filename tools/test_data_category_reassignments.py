@@ -8,6 +8,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from tools import build_env
 from tools import semantic_progress
 from tools.coff_compare import build_coff
 from tools.semantic_progress import (
@@ -326,10 +327,10 @@ class ProductionDataCategoryReassignmentTests(unittest.TestCase):
 
     def setUp(self):
         self.paths = {
-            "report": self.ROOT / "build" / "report.json",
+            "report": build_env.object_path("split", "source/linker_common", self.ROOT).parents[2] / "report.json",
             "objdiff": self.ROOT / "objdiff.json",
             "manifest": self.ROOT / "config" / "data_category_reassignments.json",
-            "target": self.ROOT / "build" / "split" / "source" / "linker_common.obj",
+            "target": build_env.object_path("split", "source/linker_common", self.ROOT),
         }
         missing = [str(p) for p in self.paths.values() if not p.is_file()]
         if missing:

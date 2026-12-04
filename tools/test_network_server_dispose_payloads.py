@@ -11,6 +11,7 @@ import capstone
 from capstone import x86
 import pytest
 
+from tools import build_env
 from tools import coff_compare as cc
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -106,7 +107,7 @@ def require_uninitialized(proof, kind):
 @pytest.fixture(scope="module")
 def compiler(tmp_path_factory):
     compiler_path = ROOT / "xbox/bin/vc7/CL.Exe"
-    if not compiler_path.is_file() or not (ROOT / ("build/split/" + UNIT + ".obj")).is_file():
+    if not compiler_path.is_file() or not build_env.object_path("split", UNIT, ROOT).is_file():
         pytest.skip("locally supplied VC7 compiler/January target is unavailable")
     folder = tmp_path_factory.mktemp("server-dispose-payload")
     source = SOURCE.read_bytes()
@@ -130,7 +131,7 @@ def compiler(tmp_path_factory):
         assert SOURCE.read_bytes() == source, "source changed during test"
         return payload_calls(cc.load(output_path))
 
-    target = payload_calls(cc.load(ROOT / ("build/split/" + UNIT + ".obj")))
+    target = payload_calls(cc.load(build_env.object_path("split", UNIT, ROOT)))
     positive = compile_one("actual")
     assert positive == target
     for kind in KINDS:

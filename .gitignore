@@ -6,6 +6,10 @@
 __pycache__
 .mypy_cache
 .cache/
+.venv/
+
+# Tool scratch output (gate.py probes, verdict snapshots)
+scratch/
 
 # Build files
 build/

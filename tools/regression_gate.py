@@ -1253,12 +1253,29 @@ def _build_environment(
             break
     if not rule_command:
         raise GateError("cannot locate the cl rule in build.ninja")
-    compiler_token = rule_command.split()[0]
+    # On hosts other than Windows the rule runs the compiler through a wrapper
+    # (wibo or wine), so the compiler is the CL.Exe token, not the first one.
+    rule_tokens = rule_command.split()
+    compiler_index = next(
+        (
+            index
+            for index, token in enumerate(rule_tokens)
+            if token.replace("\\", "/").rsplit("/", 1)[-1].lower() == "cl.exe"
+        ),
+        0,
+    )
+    compiler_token = rule_tokens[compiler_index]
+    wrapper = [
+        str(_resolve_path(root, Path(token.replace("/", os.sep))))
+        if (root / token.replace("\\", "/")).exists()
+        else token
+        for token in rule_tokens[:compiler_index]
+    ]
     compiler_path = _resolve_path(root, Path(compiler_token.replace("/", os.sep)))
     if not compiler_path.is_file():
         raise GateError(f"compiler from build.ninja is missing: {compiler_path}")
     version_process = subprocess.run(
-        [str(compiler_path)],
+        [*wrapper, str(compiler_path)],
         cwd=root,
         capture_output=True,
         text=True,
@@ -1271,12 +1288,16 @@ def _build_environment(
 
     flags_by_unit: Dict[str, str] = {}
     for unit_name, unit in units.items():
-        base_path = str(unit["base_path"]).replace("/", "\\")
-        build_prefix = f"build {base_path}: cl "
+        # build.ninja spells paths with the host separator.
+        base_path = str(unit["base_path"]).replace("\\", "/").replace(" ", "$ ")
+        build_prefixes = {
+            f"build {base_path}: cl ",
+            f"build {base_path.replace('/', chr(92))}: cl ",
+        }
         matches = [
             index
             for index, line in enumerate(logical_lines)
-            if line.startswith(build_prefix)
+            if any(line.startswith(prefix) for prefix in build_prefixes)
         ]
         if len(matches) != 1:
             raise GateError(

@@ -7,6 +7,7 @@ Prints size + aligned-diff-line count vs build/split/source/units/units.obj;
 import re, subprocess, sys
 
 sys.path.insert(0, 'tools')
+import build_env
 import coff_compare as cc
 import capstone
 
@@ -15,17 +16,12 @@ md = capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_32)
 src, sym = sys.argv[1], sys.argv[2]
 full = '--full' in sys.argv
 
-bn = re.sub(r'\s*\$\r?\n\s*', ' ', open('build.ninja').read())
-key = 'build build' + chr(92) + 'base' + chr(92) + 'source' + chr(92) + 'units' + chr(92) + 'units.obj:'
-i = bn.index(key)
-j = bn.index('cflags = ', i)
-k = bn.index('\nbuild ', j)
-cf = re.sub(r'\s+', ' ', bn[j + 9:k]).strip()
-toks = [('/I' + t[3:].rstrip('"')) if t.startswith('/I"') else t for t in re.findall(r'/I"[^"]+"|\S+', cf)]
-CL = 'C:' + chr(92) + chr(92).join(['halo-worktrees', 'claude-untried-objects', 'xbox', 'bin', 'vc7', 'CL.Exe'])
+toks = build_env.unit_cflags('source/units/units', '.')
+CL = build_env.compiler_command('.')
 
 obj = src.rsplit('.', 1)[0] + '.obj'
-r = subprocess.run([CL, '/nologo', '/c'] + toks + ['/Isource/units', '/Fo' + obj, src], capture_output=True, text=True)
+r = subprocess.run(CL + ['/nologo', '/c'] + toks + ['/Isource/units', '/Fo' + build_env.path_arg(obj),
+                   build_env.path_arg(src)], capture_output=True, text=True)
 if r.returncode:
     print('COMPILE FAILED')
     print(r.stdout[-3000:])
@@ -42,7 +38,7 @@ def dis(path, name):
     return None, None
 
 
-t, tsize = dis('build/split/source/units/units.obj', sym)
+t, tsize = dis(build_env.object_path('split', 'source/units/units', '.'), sym)
 o, osize = dis(obj, sym)
 if o is None:
     print('symbol %s not found in %s' % (sym, obj))

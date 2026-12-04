@@ -7,21 +7,18 @@ usage: python scratch/flagmatrix2.py <unit> [focus-fn]
 """
 import subprocess, sys, re, os
 sys.path.insert(0, 'tools')
+import build_env
 import coff_compare as cc
+
+os.makedirs('scratch', exist_ok=True)
 
 UNIT = sys.argv[1]
 FOCUS = sys.argv[2] if len(sys.argv) > 2 else None
 
-bn = re.sub(r'\s*\$\r?\n\s*', ' ', open('build.ninja').read())
-key = 'build build' + chr(92) + 'base' + chr(92) + UNIT.replace('/', chr(92)) + '.obj:'
-i = bn.index(key)
-j = bn.index('cflags = ', i)
-k = bn.index('build ', j)
-cf = re.sub(r'\s+', ' ', bn[j + 9:k]).strip()
-toks = [('/I' + t[3:].rstrip('"')) if t.startswith('/I"') else t for t in re.findall(r'/I"[^"]+"|\S+', cf)]
-CL = r'C:\halo-worktrees\claude-finish-hs-20260816\xbox\bin\vc7\CL.Exe'
+toks = build_env.unit_cflags(UNIT, '.')
+CL = build_env.compiler_command('.')
 
-target = cc.load(open(f'build/split/{UNIT}.obj', 'rb').read())
+target = cc.load(open(build_env.object_path('split', UNIT, '.'), 'rb').read())
 secs = target['sections']
 fns = []
 seen = set()
@@ -40,7 +37,7 @@ for extra in MATRIX:
     o = f'scratch/_fm_{os.getpid()}.obj'
     if os.path.exists(o):
         os.remove(o)
-    subprocess.run([CL, '/nologo', '/c'] + base + extra + ['/Fo' + o, UNIT + '.c'],
+    subprocess.run(CL + ['/nologo', '/c'] + base + extra + ['/Fo' + o, UNIT + '.c'],
                    capture_output=True, text=True)
     if not os.path.exists(o):
         print(f'{" ".join(extra) or "(baseline)":18s} COMPILE FAIL')

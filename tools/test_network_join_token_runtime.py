@@ -15,6 +15,7 @@ import sys
 
 import pytest
 
+from tools import build_env
 from tools import coff_compare as cc
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -51,7 +52,7 @@ def quiet_unicorn_windows_exceptions():
 
 @pytest.fixture(scope='module', params=['january', 'debug', 'release'])
 def owner(request, tmp_path_factory):
-    target = ROOT / f'build/split/{UNIT}.obj'
+    target = build_env.object_path('split', UNIT, ROOT)
     if not target.is_file():
         pytest.skip('locally supplied January target is unavailable')
     obj = cc.load(target)

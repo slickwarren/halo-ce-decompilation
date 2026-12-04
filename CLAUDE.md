@@ -1,0 +1,91 @@
+# Halo CE decompilation — agent notes
+
+Matching decompilation of Halo: Combat Evolved build 2342 (`orig/2342/cachebeta.exe`),
+compiled with the VC7 compiler from the August 2001 Xbox SDK. "Matching" means our
+C compiles to byte-identical objects. This fork is worked on from Linux.
+
+## Build (run everything from the repo root)
+
+```bash
+python3 configure.py   # writes build.ninja and objdiff.json
+ninja                  # compile, split the exe, print the progress report
+```
+
+- Outputs: `build/2342/base/<unit>.obj` (ours), `build/2342/split/<unit>.obj`
+  (original, cut from the exe), `build/2342/report.json` (per-function match %).
+- Rebuild one object: `ninja build/2342/base/source/ai/action_charge.obj`.
+- `CL.Exe` and `ml.exe` are Windows programs; ninja runs them through
+  `build/tools/wibo`. Don't run them directly.
+- Python tools need the venv (capstone, unicorn, pytest): use `.venv/bin/python`.
+  Recreate it with
+  `uv venv .venv && uv pip install --python .venv/bin/python -r tools/requirements.txt`.
+
+One-time machine setup (already done here): `xbox/{bin,include,lib}` comes from the
+August 2001 XDK installer (`XDKSetupEng.exe`, an LZX cabinet; copy `XDK/xbox`, keep
+its capitalisation); `ml.exe` (32-bit MASM from VS Build Tools) is on `PATH` as
+`~/.local/bin/ml.exe`, which `configure.py` finds automatically.
+
+## Finding work
+
+```bash
+# game functions below 100% (swap halobetacache for d3d8, libcmt, binkxbox, ...)
+jq -r '.units[] | select(.metadata.progress_categories[0]=="halobetacache") | .name as $u | (.functions // [])[] | select(.fuzzy_match_percent < 100) | "\(.fuzzy_match_percent)%\t\(.size)\t\($u)\t\(.name)"' build/2342/report.json | sort -t$'\t' -k2,2 -rn
+# strict (byte-exact) scoreboard, and one unit's non-exact functions
+.venv/bin/python tools/campaign/board.py
+.venv/bin/python tools/campaign/board.py source/ai/actor_perception
+# units with no source yet
+jq -r '.projects[].objects[] | select(.status=="MISSING") | .name' config/config.json
+```
+
+Before starting on a function, read earlier attempts:
+`grep -l <function> docs/object_matching_logs/*`, and check `config/parked.json`.
+
+## Matching loop for one function
+
+1. Snapshot strict verdicts first:
+   `.venv/bin/python -m tools.campaign.stable_verdicts snapshot scratch/before.json`
+2. Compare without touching the tree (compiles the unit with its real flags):
+   `.venv/bin/python tools/campaign/gate.py <unit> --fn <symbol> --disas <symbol>`
+   (`--edits e.json` applies find/replace edits in memory; see `tools/campaign/README.md`).
+3. Instruction-aligned diff: `.venv/bin/python tools/campaign/alndiff.py <unit> <symbol>`.
+   Interactive diff: `build/tools/objdiff-cli diff -p . -u <unit> <symbol>`.
+4. Edit the real source, `ninja`, then check for regressions:
+   `.venv/bin/python -m tools.campaign.stable_verdicts snapshot scratch/after.json`
+   `.venv/bin/python -m tools.campaign.stable_verdicts diff scratch/before.json scratch/after.json`
+   Any regression must be fixed before you finish.
+
+`<unit>` is the path without extension, e.g. `source/ai/action_charge`; symbols are
+decorated, e.g. `_action_charge_perform`.
+
+## Rules
+
+Read `docs/campaign_house_rules.md` and `docs/matching_methodology.md` before editing
+source. In short:
+- Write C the original programmers could plausibly have written, in project style
+  (each parameter on its own line, explicit `return;`, project types like `real`,
+  typed tag/object macros, `cseries.h` helpers).
+- No fake matching: no inline asm or contortions that only force bytes, no
+  nonsensical logic, no `code_<address>`/`bss_<address>` names.
+- If exactness won't come, keep credible fuzzy code, document it, and park it.
+- Only set a unit's status in `config/config.json` to Matching when the whole unit is
+  exact and the full build passes.
+- Don't commit or push unless asked. Summarize changes, before/after match %, and
+  dead ends tried; write notable findings to `docs/object_matching_logs/`.
+
+## Tools on Linux
+
+- `tools/build_env.py` is the host-neutral helper: object paths from `objdiff.json`,
+  compiler argv including the wibo wrapper, and `path_arg()` for absolute paths
+  (the compiler reads `/tmp/x.c` as an option; it needs `Z:/tmp/x.c`). Use it in
+  any new tool instead of hard-coding `build/split`, `build\base` or `CL.Exe`.
+- `tools/c2dbg32/`, `tools/c2_live_debug.py`, `tools/c2_eip_sampler.py` and
+  `tools/triage_residuals.py` are Windows-only research tools; ignore them.
+- Tests: `.venv/bin/python -m pytest tools -q`. These fail on any platform because
+  the tests are stale against current source or build output; don't chase them
+  unless that is the task: `test_cseries_assertions.py`,
+  `test_network_join_token_runtime.py`, `test_rasterizer_frame_statistics_owner.py`,
+  `test_rasterizer_shared_state.py`, `test_network_server_dispose_payloads.py`,
+  `test_stable_verdicts.py`, `test_data_category_reassignments.py`, and
+  `test_masm_build_rule.py::test_masm_rule_and_configure_replay_quote_spaces`.
+  Two `test_semantic_progress.py` tests skip because the scorer is pinned to the
+  Windows `objdiff-cli.exe` hash.

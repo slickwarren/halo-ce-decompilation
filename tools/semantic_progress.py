@@ -2989,7 +2989,9 @@ def clear_common_pool_outputs(build_dir=Path("build"), project_root=None):
     for name in _POOL_OUTPUT_FILES:
         try:
             (out_dir / name).unlink()
-        except FileNotFoundError:
+        except (FileNotFoundError, NotADirectoryError):
+            # Windows reports a non-directory parent as FileNotFoundError and
+            # POSIX as NotADirectoryError; either way no stale output exists.
             pass
         except OSError as error:
             message = (f"cannot remove the stale COMMON pool output {name}: "

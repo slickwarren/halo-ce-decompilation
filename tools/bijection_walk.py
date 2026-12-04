@@ -13,6 +13,7 @@ either side (records INSERT/DELETE events).
 """
 import sys, re
 sys.path.insert(0, 'tools')
+import build_env
 import coff_compare as cc
 import capstone
 
@@ -32,8 +33,8 @@ _ap.add_argument('--max-events', type=int, default=40,
                      'systematic cause: render_actor looks like 3953 unrelated '
                      'events but is one frame-layout difference repeated.')
 _ARGS = _ap.parse_args()
-t_obj = cc.load(open(f'build/split/{_ARGS.unit}.obj', 'rb').read())
-b_obj = cc.load(open(_ARGS.base or f'build/base/{_ARGS.unit}.obj', 'rb').read())
+t_obj = cc.load(open(build_env.object_path('split', _ARGS.unit, '.'), 'rb').read())
+b_obj = cc.load(open(_ARGS.base or build_env.object_path('base', _ARGS.unit, '.'), 'rb').read())
 
 REGS = ['eax', 'ecx', 'edx', 'ebx', 'esi', 'edi']
 SUB = {'al': 'eax', 'ah': 'eax', 'ax': 'eax', 'cl': 'ecx', 'ch': 'ecx', 'cx': 'ecx',

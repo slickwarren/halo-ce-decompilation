@@ -65,8 +65,23 @@ def checkout(commit: str, dest: Path) -> None:
         sys.exit(f"csplit checkout is at {head}, expected {commit}")
 
 
+def normalize_cmakelists(src: Path) -> None:
+    """Give csplit's lowercase cmakelists.txt files the name CMake expects.
+
+    Windows and macOS file systems ignore case, but Linux does not, so CMake
+    there cannot find a file named cmakelists.txt.
+    """
+    for path in src.rglob("*"):
+        if path.is_file() and path.name.lower() == "cmakelists.txt" \
+                and path.name != "CMakeLists.txt":
+            target = path.with_name("CMakeLists.txt")
+            if not target.exists():
+                path.rename(target)
+
+
 def build_with_cmake(src: Path, work: Path) -> Path:
     out = work / "cmake-build"
+    normalize_cmakelists(src)
     run(["cmake", "-S", str(src), "-B", str(out), "-DCMAKE_BUILD_TYPE=Release"])
     run(["cmake", "--build", str(out), "--config", "Release"])
     for candidate in (

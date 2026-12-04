@@ -8,13 +8,14 @@ from io import StringIO
 from pathlib import Path
 from unittest.mock import patch
 
+from tools import build_env
 from tools.campaign.stable_verdicts import build_snapshot, compare_snapshots, diff_snapshots
 
 
 class StableVerdictsTests(unittest.TestCase):
     def test_legacy_verdict_map_includes_fastcall_owner(self):
         root = Path(__file__).resolve().parent.parent
-        target = root / "build/split/source/math/periodic_functions.obj"
+        target = build_env.object_path("split", "source/math/periodic_functions", root)
         if not target.is_file():
             self.skipTest("January periodic_functions object is unavailable")
 

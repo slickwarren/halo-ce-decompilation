@@ -40,6 +40,8 @@ import sys
 import capstone
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.join(ROOT, 'tools'))
+import build_env  # noqa: E402
 MD = capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_32)
 
 DIR = sys.argv[1] if len(sys.argv) > 1 else 'source/ai'
@@ -116,6 +118,7 @@ def shape(body):
 
 
 rows = []
+os.makedirs(os.path.join(ROOT, 'scratch', 'orch'), exist_ok=True)
 for unit in UNITS:
     obj = os.path.join(ROOT, 'scratch', 'orch', 'triage_%s.obj' % unit)
     subprocess.run([sys.executable, 'tools/campaign/gate.py', DIR + '/' + unit,
@@ -127,7 +130,7 @@ for unit in UNITS:
     residuals = [l.split()[2] for l in out.splitlines() if l.startswith('residual')]
     if not residuals:
         continue
-    T = parse(os.path.join(ROOT, 'build/split/%s/%s.obj' % (DIR, unit)))
+    T = parse(str(build_env.object_path('split', DIR + '/' + unit, ROOT)))
     O = parse(obj)
     for fn in residuals:
         tb, tr, tsize = T[fn]

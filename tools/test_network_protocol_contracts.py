@@ -7,6 +7,7 @@ import sys
 
 import pytest
 
+from tools import build_env
 from tools import coff_compare as cc
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -50,7 +51,7 @@ def require_constants(obj):
 @pytest.fixture(scope="module")
 def compiler(tmp_path_factory):
     cl = ROOT / "xbox/bin/vc7/CL.Exe"
-    if not cl.is_file() or not (ROOT / f"build/split/{UNIT}.obj").is_file():
+    if not cl.is_file() or not build_env.object_path("split", UNIT, ROOT).is_file():
         pytest.skip("locally supplied VC7 compiler/January target is unavailable")
     folder = tmp_path_factory.mktemp("network-protocol-contract")
     headers = ("bungie_net/common/message_header.h",

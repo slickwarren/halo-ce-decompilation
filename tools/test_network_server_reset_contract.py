@@ -10,6 +10,7 @@ import sys
 
 import pytest
 
+from tools import build_env
 from tools import coff_compare as cc
 
 
@@ -30,7 +31,7 @@ boolean network_server_reset_result_contract(
 @pytest.fixture(scope="module")
 def compile_contract(tmp_path_factory):
     compiler = ROOT / "xbox/bin/vc7/CL.Exe"
-    if not compiler.is_file() or not (ROOT / f"build/split/{UNIT}.obj").is_file():
+    if not compiler.is_file() or not build_env.object_path("split", UNIT, ROOT).is_file():
         pytest.skip("locally supplied January target/compiler is unavailable")
     folder = tmp_path_factory.mktemp("server-reset-contract")
 

@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import Any
 
+from tools import build_env
 from tools import coff_compare as cc
 
 
@@ -58,10 +59,13 @@ def resolve_path(root: Path, supplied: str | None, default: Path) -> Path:
 
 
 def default_object_path(root: Path, tree: str, unit: str) -> Path:
-    """Return ``<root>/build/<tree>/<unit>.obj`` without CWD dependence."""
+    """Return a unit's ``split`` or ``base`` object without CWD dependence.
 
-    base = root / "build" / tree / Path(*unit.split("/"))
-    return Path(str(base) + ".obj")
+    objdiff.json is authoritative for the versioned ``build/<version>/<tree>``
+    layout; the legacy ``<root>/build/<tree>/<unit>.obj`` is the fallback.
+    """
+
+    return build_env.object_path(tree, unit, root)
 
 
 def load_object(path: Path) -> dict[str, Any]:

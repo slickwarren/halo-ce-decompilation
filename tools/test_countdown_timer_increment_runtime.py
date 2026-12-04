@@ -11,6 +11,7 @@ import sys
 
 import pytest
 
+from tools import build_env
 from tools import coff_compare as cc
 from tools.regression_gate import _section_aux_selection
 
@@ -18,7 +19,7 @@ from tools.regression_gate import _section_aux_selection
 ROOT = Path(__file__).resolve().parents[1]
 UNIT = "source/networking/network_server_manager"
 SOURCE = ROOT / (UNIT + ".c")
-TARGET = ROOT / ("build/split/" + UNIT + ".obj")
+TARGET = build_env.object_path("split", UNIT, ROOT)
 COMPILER = ROOT / "xbox/bin/vc7/CL.Exe"
 FUNCTION = "_countdown_timer_increment"
 

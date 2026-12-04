@@ -4,25 +4,20 @@ an integer copy (mov ... push).
 """
 import re, subprocess, sys, os
 sys.path.insert(0, 'tools')
+import build_env
 import coff_compare as cc
 import capstone
 
 md = capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_32)
 
-bn = re.sub(r'\s*\$\r?\n\s*', ' ', open('build.ninja').read())
-key = 'source' + chr(92) + 'hs' + chr(92) + 'hs.obj:'
-i = bn.index(key)
-j = bn.index('cflags = ', i)
-k = bn.index('build ', j)
-cf = re.sub(r'\s+', ' ', bn[j + 9:k]).strip()
-toks = [('/I' + t[3:].rstrip('"')) if t.startswith('/I"') else t for t in re.findall(r'/I"[^"]+"|\S+', cf)]
-CL = r'C:\halo-worktrees\claude-finish-hs-20260816\xbox\bin\vc7\CL.Exe'
+toks = build_env.unit_cflags('source/hs/hs', '.')
+CL = build_env.compiler_command('.')
 
 src = 'scratch/fpupush.c'
 obj = 'scratch/fpupush.obj'
 if os.path.exists(obj):
     os.remove(obj)
-r = subprocess.run([CL, '/nologo', '/c'] + toks + ['/Fo' + obj, src], capture_output=True, text=True)
+r = subprocess.run(CL + ['/nologo', '/c'] + toks + ['/Fo' + obj, src], capture_output=True, text=True)
 if not os.path.exists(obj):
     print('COMPILE FAILED')
     print(r.stdout[-3000:])

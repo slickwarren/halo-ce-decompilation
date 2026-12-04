@@ -7,6 +7,7 @@ import subprocess
 
 import pytest
 
+from tools import build_env
 from tools import coff_compare as cc
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -35,11 +36,13 @@ def compiled_assertions(request, tmp_path_factory):
     folder = tmp_path_factory.mktemp("cseries-assertions")
     output = folder / "assertions.obj"
     nonmatching, debug = request.param
-    cmd = [str(COMPILER), "/nologo", "/c", "/O2", "/Oy-", "/DDEBUG" if debug else "/DNDEBUG",
-           "/Dxbox", "/I" + str(ROOT / "xbox/include"),
-           "/I" + str(ROOT / "source"), "/Fo" + str(output), str(FIXTURE)]
+    launcher = build_env.compiler_command(ROOT, COMPILER)
+    arg = build_env.path_arg
+    cmd = [*launcher, "/nologo", "/c", "/O2", "/Oy-", "/DDEBUG" if debug else "/DNDEBUG",
+           "/Dxbox", "/I" + arg(ROOT / "xbox/include"),
+           "/I" + arg(ROOT / "source"), "/Fo" + arg(output), arg(FIXTURE)]
     if nonmatching:
-        cmd.insert(1, "/DNON_MATCHING")
+        cmd.insert(len(launcher), "/DNON_MATCHING")
     result = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True)
     assert result.returncode == 0, result.stdout + result.stderr
     return cc.load(output), nonmatching

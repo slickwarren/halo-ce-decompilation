@@ -17,14 +17,15 @@ import sys
 
 import pytest
 
+from tools import build_env
 from tools import coff_compare as cc
 
 
 ROOT = Path(__file__).resolve().parents[1]
 UNIT = "source/rasterizer/rasterizer_lights"
 FUNCTION = "_rasterizer_lights_begin_for_new_frame"
-TARGET = ROOT / ("build/split/" + UNIT + ".obj")
-JANUARY_HELPER_OWNER = ROOT / "build/split/source/ai/action_charge.obj"
+TARGET = build_env.object_path("split", UNIT, ROOT)
+JANUARY_HELPER_OWNER = build_env.object_path("split", "source/ai/action_charge", ROOT)
 COMPILER = ROOT / "xbox/bin/vc7/CL.Exe"
 EXACT_SHA = "ba6000638ca4648f9c8be2129eb56614787733165ab716dc580fa0647dc7bfe0"
 

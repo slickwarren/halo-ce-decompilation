@@ -5,6 +5,7 @@ import subprocess
 
 import pytest
 
+from tools import build_env
 from tools import coff_compare as cc
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -121,11 +122,12 @@ def layouts(tmp_path_factory):
     if not COMPILER.is_file():
         pytest.skip("the locally supplied VC7/XDK compiler is unavailable")
     output = tmp_path_factory.mktemp("rasterizer-state") / "layout.obj"
+    arg = build_env.path_arg
     result = subprocess.run(
-        [str(COMPILER), "/nologo", "/c", "/Dxbox",
-         "/I" + str(ROOT / "source"), "/I" + str(ROOT / "source/cseries"),
-         "/I" + str(ROOT / "xbox/include"), "/Fo" + str(output),
-         str(ROOT / "tools/fixtures/rasterizer_shared_state.c")],
+        [*build_env.compiler_command(ROOT, COMPILER), "/nologo", "/c", "/Dxbox",
+         "/I" + arg(ROOT / "source"), "/I" + arg(ROOT / "source/cseries"),
+         "/I" + arg(ROOT / "xbox/include"), "/Fo" + arg(output),
+         arg(ROOT / "tools/fixtures/rasterizer_shared_state.c")],
         cwd=ROOT, capture_output=True, text=True)
     assert result.returncode == 0, result.stdout + result.stderr
     return cc.load(output)
