@@ -923,7 +923,7 @@
 				{ "name": "libs/libcmt/fseek.c", "index": 726, "status": "MISSING" },
 				{ "name": "libs/libcmt/fscanf.c", "index": 727, "status": "MISSING" },
 				{ "name": "libs/libcmt/fread.c", "index": 728, "status": "MISSING" },
-				{ "name": "libs/libcmt/fprintf.c", "index": 729, "status": "MISSING" },
+				{ "name": "libs/libcmt/fprintf.c", "index": 729, "status": "NonMatching" },
 				{ "name": "libs/libcmt/fopen.c", "index": 730, "status": "MISSING" },
 				{ "name": "libs/libcmt/fflush.c", "index": 731, "status": "MISSING" },
 				{ "name": "libs/libcmt/fdopen.c", "index": 732, "status": "MISSING" },
