@@ -57,6 +57,58 @@ Before starting on a function, read earlier attempts:
 `<unit>` is the path without extension, e.g. `source/ai/action_charge`; symbols are
 decorated, e.g. `_action_charge_perform`.
 
+## Writing a new unit (status MISSING)
+
+Most remaining work is SDK units with no source yet, libcmt first. On top of the
+loop above:
+
+1. Read the target before writing anything. List its functions and sizes with
+   `.venv/bin/python tools/campaign/tinfo.py <unit>`, then disassemble each one
+   (relocations show as symbol names):
+   `build/tools/objdiff-cli diff -p . -u <unit> <symbol> -o - --format json | jq -r '.left.symbols[] | select(.name=="<symbol>") | .instructions[].instruction.formatted'`
+2. If it is hand-written assembly rather than compiler output (several CRT string
+   and 64-bit math routines are), don't force it into C. Write `<unit>.asm` in the
+   style of `libs/libcmt/strncmp.asm` and rename the unit's entry in
+   `config/config.json` from `.c` to `.asm`.
+3. Create the source file, change the unit's status from `MISSING` to
+   `NonMatching`, and rerun `python3 configure.py`. MISSING units get no compile
+   rule, so `gate.py` and `ninja` can't build the file until you do.
+4. Reuse before you write: grep the library's matched units for the externs,
+   structs and loops the function uses (in libcmt, `strtol.c` and `cfin.c` declare
+   much of the CRT's internals) and copy their declarations and file layout,
+   including the `symbols in this file:` header comment.
+5. Before setting the status to `Matching`, check the whole object, not just its
+   functions:
+   - base and split objects have the same `.text` and the same external symbols
+     (base may also carry `.drectve`, `.debug$S` and a `__fltused` reference);
+   - the full `ninja` passes and `stable_verdicts diff` shows no regressions;
+   - the admission audit doesn't mention the unit. Its defaults are the old
+     unversioned paths, so pass them:
+     `.venv/bin/python tools/audit_object_admission.py --report build/2342/report.json --semantic-report build/2342/semantic_report.json --symbols config/2342/symbols.json --output scratch/admission.json`
+     then `grep -c '<unit>' scratch/admission.json` must print 0.
+
+Touch only the unit's source file and its line in `config/config.json`, so the
+change can be cherry-picked onto a branch cut from upstream `main`.
+
+## Parallel agents
+
+Give each agent one unit and its own worktree, branched from `linux-setup`: the
+Linux tool fixes live there, not on `main`. `xbox/`, the original exe and `.venv`
+are gitignored, so link them in from the main checkout. The first build in a
+worktree fetches wibo and objdiff-cli and builds csplit; it takes seconds.
+
+```bash
+MAIN=~/Github/halo-ce-decompilation
+git -C $MAIN worktree add ~/Github/halo-wt-<name> -b <branch> linux-setup
+cd ~/Github/halo-wt-<name>
+ln -s $MAIN/xbox xbox
+ln -s $MAIN/orig/2342/cachebeta.exe orig/2342/cachebeta.exe
+ln -s $MAIN/.venv .venv
+python3 configure.py && ninja
+```
+
+Never let two agents edit the same source or header file.
+
 ## Rules
 
 Read `docs/campaign_house_rules.md` and `docs/matching_methodology.md` before editing
