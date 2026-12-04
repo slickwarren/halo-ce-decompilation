@@ -35,6 +35,8 @@ jq -r '.units[] | select(.metadata.progress_categories[0]=="halobetacache") | .n
 .venv/bin/python tools/campaign/board.py source/ai/actor_perception
 # units with no source yet
 jq -r '.projects[].objects[] | select(.status=="MISSING") | .name' config/config.json
+# MISSING units that can't reach Matching yet (see "Known trap" below)
+.venv/bin/python tools/campaign/seh_finally_scan.py
 ```
 
 Before starting on a function, read earlier attempts:
@@ -66,6 +68,9 @@ loop above:
    `.venv/bin/python tools/campaign/tinfo.py <unit>`, then disassemble each one
    (relocations show as symbol names):
    `build/tools/objdiff-cli diff -p . -u <unit> <symbol> -o - --format json | jq -r '.left.symbols[] | select(.name=="<symbol>") | .instructions[].instruction.formatted'`
+   Then run `.venv/bin/python tools/campaign/seh_finally_scan.py <unit>`. If it
+   reports a call, the unit can't be marked Matching yet (see "Known trap" below):
+   pick another unit unless you were told to do this one anyway.
 2. If it is hand-written assembly rather than compiler output (several CRT string
    and 64-bit math routines are), don't force it into C. Write `<unit>.asm` in the
    style of `libs/libcmt/strncmp.asm` and rename the unit's entry in
@@ -90,6 +95,31 @@ loop above:
 Touch only the unit's source file and its line in `config/config.json`; see
 "Branches and pushing" below.
 
+### Known trap: calls into a `__finally` block
+
+Units whose functions use `__try`/`__finally` can't be marked Matching yet. That
+is most CRT stdio code: `_lock_file`, a `__try` body, then `_unlock_file` in the
+`__finally`. The split target has one extra relocation, on the call from the
+`__try` body into the function's own `__finally` block. It comes from
+`config/2342/relocs.json`, which csplit copies into the split objects. The
+compiler never emits a relocation for a call inside the same function, and
+Microsoft's own objects in `xbox/lib/libcmt.lib` have none: their `fprintf.obj`
+is identical to our build, code and relocations.
+
+- Symptom: every instruction matches, but `gate.py` reports
+  `residual ... [relocs N!=N+1, sha]`. In
+  `.venv/bin/python tools/campaign/tinfo.py <unit> --fn <symbol>` the extra target
+  relocation shows as `type=0x0014 target=internal:<non-zero offset>`.
+  (`internal:0` is a recursive call, which is real and matches.)
+- Affected: 53 units (51 libcmt, 2 xapilib), including `printf`, `fopen`,
+  `fclose`, `fread`, `fwrite`, `free`, `open` and `read`.
+  `tools/campaign/seh_finally_scan.py` lists the MISSING ones; `--all` adds units
+  that already have source (`fprintf`, `stream`).
+- What to do: when this relocation is the only difference left, stop. Keep the C,
+  leave the status `NonMatching`, write a log in `docs/object_matching_logs/` and
+  park the unit. Don't edit `relocs.json`, csplit or the comparator, and don't
+  contort the C. Fixing `relocs.json` is a question for upstream.
+
 ## Parallel agents
 
 Give each agent one unit and its own worktree, branched from `linux-setup`: the
@@ -107,7 +137,10 @@ ln -s $MAIN/.venv .venv
 python3 configure.py && ninja
 ```
 
-Never let two agents edit the same source or header file.
+Start each agent in its worktree folder, not the main checkout: the main checkout
+has `linux-setup` checked out, so work done there lands uncommitted on that
+branch. `git status` in a fresh worktree should show nothing; the three links are
+gitignored. Never let two agents edit the same source or header file.
 
 ## Branches and pushing
 
